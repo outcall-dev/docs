@@ -16,3 +16,5 @@ Documentation source files are organized under [docs/](docs/).
 |---------|-------------|
 | [docs/](docs/) | All operator documentation — CLI, rules, configuration, installation |
 | [docs/tests/](docs/tests/) | E2E test reference and descriptions |
+
+[![advertisement](https://ads.servead.net/i/fce79ac0-82a0-4d34-9c76-29cc6793d972.svg)](https://ads.servead.net/c/fce79ac0-82a0-4d34-9c76-29cc6793d972)
