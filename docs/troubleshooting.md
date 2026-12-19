@@ -131,7 +131,7 @@ and the parser error.
 ```sh
 curl --unix-socket /tmp/outcall/host.sock \
      -X POST http://localhost/api/v1/rules/reload | jq .
-# {"ok":false,"error":"/etc/outcall/rules.d/agent.yaml:5: CEL parse error: undefined identifier 'http_host'"}
+# {"success":false,"error":"/etc/outcall/rules.d/agent.yaml:5: CEL parse error: undefined identifier 'http_host'"}
 ```
 
 The most common error is using `_` in field names — CEL paths are

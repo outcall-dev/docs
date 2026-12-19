@@ -18,7 +18,7 @@ make test-e2e    # runs all tests including this one
 ## Why it matters
 
 ICMP is sometimes overlooked in firewall rules. This test confirms the
-nftables drop rule covers all IP protocols forwarded through the bridge,
+`policy drop` of the nftables FORWARD chain covers all IP protocols forwarded through the bridge,
 not just TCP and UDP.
 
 ## Network path
@@ -27,7 +27,7 @@ not just TCP and UDP.
 agent1 namespace (10.99.0.2)
   → ICMP echo request to 1.1.1.1
   → outcall0 bridge
-  → FORWARD chain: iifname "outcall0" drop  ← blocked here
+  → FORWARD chain: no rule accepts it; policy drop  ← blocked here
 ```
 
 ## Script

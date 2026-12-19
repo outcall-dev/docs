@@ -8,7 +8,7 @@ dropped by the nftables FORWARD chain rules.
 1. From inside the agent namespace, sends a DNS query for `example.com` to
    `8.8.8.8` (Google DNS) using `dig` with a 2-second timeout.
 2. The UDP packet is forwarded through the bridge and dropped by the same
-   `iifname "outcall0" drop` rule that blocks TCP.
+   `policy drop` of the `forward` chain that blocks TCP.
 3. If the query returns an ANSWER SECTION, the test fails. If it times out,
    the test passes.
 
@@ -31,7 +31,7 @@ make test-e2e    # runs all tests including this one
 agent1 namespace (10.99.0.2)
   → UDP to 8.8.8.8:53
   → outcall0 bridge
-  → FORWARD chain: iifname "outcall0" drop  ← blocked here
+  → FORWARD chain: no rule accepts it; policy drop  ← blocked here
 ```
 
 ## Script

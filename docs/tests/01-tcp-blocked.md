@@ -8,7 +8,8 @@ the nftables FORWARD chain rules.
 1. From inside the agent namespace, attempts a TCP connection to `1.1.1.1:80`
    (Cloudflare) using `nc` with a 2-second timeout.
 2. The packet path is: agent (veth) → outcall0 bridge → kernel routing → eth0.
-   At the FORWARD chain, `iifname "outcall0" drop` matches and drops the packet.
+   No rule in the `forward` chain of `table inet outcall` accepts a new
+   connection from `outcall0`, so the chain's `policy drop` drops the packet.
 3. If the connection succeeds, the test fails. If it times out or is refused,
    the test passes.
 
@@ -44,7 +45,7 @@ agent1 namespace (10.99.0.2)
   → veth-agent
   → veth-host (bridge port)
   → outcall0 bridge
-  → FORWARD chain: iifname "outcall0" drop  ← blocked here
+  → FORWARD chain: no rule accepts it; policy drop  ← blocked here
 ```
 
 ## Script

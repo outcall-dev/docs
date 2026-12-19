@@ -26,9 +26,14 @@ reach the internet when explicitly allowed.
 
 ### Step 3: Restore base rules, verify re-blocked
 
-Flushes the FORWARD chain and re-applies the original drop-all rules. Waits
-1 second for conntrack state to expire. Retries the TCP connection — it must
-fail again.
+Flushes the FORWARD chain and re-applies the original rules. Waits 1 second,
+then retries with a new TCP connection — it must fail again. The new
+connection is not covered by the chain's `ct state established,related
+accept` rules, so it falls through to `policy drop`.
+
+Re-blocking does not cut a connection that was opened while the allow rules
+were in place: conntrack keeps it established, and the base rules accept
+established traffic until it closes.
 
 ## Why this is the most important test
 
@@ -48,11 +53,11 @@ make test-e2e    # runs all tests including this one
 ```
 Time  Agent namespace          nftables FORWARD chain
 ────  ─────────────────────    ──────────────────────
-  1   TCP → 1.1.1.1:80        iifname outcall0 DROP     → timeout ✓
+  1   TCP → 1.1.1.1:80        policy drop               → timeout ✓
   2   (rules inserted)         iifname outcall0 ACCEPT
   3   TCP → 1.1.1.1:80        iifname outcall0 ACCEPT   → connected ✓
-  4   (rules restored)         iifname outcall0 DROP
-  5   TCP → 1.1.1.1:80        iifname outcall0 DROP     → timeout ✓
+  4   (rules restored)         policy drop
+  5   TCP → 1.1.1.1:80        policy drop               → timeout ✓
 ```
 
 ## Script

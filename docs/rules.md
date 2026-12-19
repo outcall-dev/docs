@@ -24,7 +24,7 @@ rules:
 | `id` | yes | Unique within the active rule set. Used in logs and structured log output. |
 | `description` | no | Free-form. Surface this in dashboards. |
 | `condition` | yes | A CEL expression. See [bindings](#bindings). |
-| `action` | yes | `allow`, `block`, or `enrich`. Default when no rule matches is `block`. |
+| `action` | yes | `allow` or `block`. Default when no rule matches is `block`. |
 | `priority` | no | Integer, lower runs first. Default `100`. Use `< 100` for explicit-deny rules that should fire ahead of allows. |
 | `log` | no | `true` to emit a structured log entry when this rule matches. Default `false`. |
 | `egress` | no | Per-rule egress configuration when `action: allow`. |
@@ -87,7 +87,7 @@ plaintext HTTP or tunnelled HTTPS:
 | `http.method` | actual method (`GET`, `POST`, …) | always `"CONNECT"` |
 | `http.path` | actual path | always `"/"` |
 | `http.headers` | map<string,string> of all request headers | only those sent before the tunnel begins |
-| `http.body_size` | bytes (currently `0` — body is not buffered) | `0` |
+| `http.body_size` | request `Content-Length` in bytes (the body itself is not buffered) | `0` |
 
 Filtering HTTPS by method or path is **not possible** without TLS
 termination, and Outcall does not terminate TLS. To restrict an HTTPS
@@ -114,13 +114,18 @@ container:
 - **Proxy path (HTTP/HTTPS via the proxy port):** the daemon resolves the
   TCP peer's source IP to a container via the `managed-by=outcalld` label,
   then strips the `-N` suffix.
+- **DNS path:** the DNS filter resolves the querying source IP to a managed
+  container the same way.
 - **Agent shim path (`/run/outcall/agent.sock`):** the daemon reads
   `SO_PEERCRED` from the Unix socket to identify the caller.
 
-If either resolution fails (unmanaged container, traffic that doesn't
-transit either path, or a request from outside the network), the `agent`
-context is unset and `agent.name` evaluates to an empty string (`""`).
-Your rule should treat that case explicitly:
+If resolution fails (an unmanaged container or a peer outside the
+network), the request is rejected before any rule runs: the proxy answers
+`403 Forbidden` and the DNS filter answers `REFUSED`. Rules therefore never
+see an unidentified agent on those paths. The `agent` context is unset, and
+`agent.name` evaluates to an empty string (`""`), only when outcalld runs
+without its Docker manager and so cannot attribute any traffic. A rule for
+that case can still be useful as a backstop:
 
 ```yaml
 # Allow only the CI agent (any replica) to fetch from PyPI.
@@ -138,9 +143,9 @@ Your rule should treat that case explicitly:
 
 ### `docker`
 
-Populated only by rule evaluations originating from a container lifecycle
-event (image pull, container create). Not populated for in-flight network
-traffic.
+The daemon does not currently populate this namespace: container create and
+image pull are not rule-evaluated. It is set only when a caller supplies it to
+`POST /api/v1/rule/evaluate` or `/api/v1/rule/test`.
 
 | Field | Type |
 |---|---|
@@ -172,7 +177,7 @@ directly inside Claude/Codex containers.
 |---|---|
 | `allow` | Permit the request. May carry an `egress:` block. |
 | `block` | Deny the request. 403 at the proxy, NXDOMAIN at the DNS filter. |
-| `enrich` | Reserved for future use. Does not terminate evaluation. |
+| `enrich` | Not supported: a rule file using it fails to load. Host-side execution is declared through the host resource broker. |
 
 The default action when no rule matches is `block`. There is no `deny`
 action — write `block`.
@@ -238,21 +243,6 @@ rules:
     egress:
       mode: proxy
 ```
-
-### Block a specific image from making any network call
-
-```yaml
-version: "1"
-rules:
-  - id: deny-untrusted-image
-    condition: 'docker.image.startsWith("ghcr.io/legacy/")'
-    priority: 10
-    action: block
-```
-
-`docker.image` is populated only at container-create time. To block all
-runtime traffic from a container with that image, pair this with an
-explicit-by-agent-name rule.
 
 ### Allow a tightly-scoped path (plaintext HTTP only)
 

@@ -36,7 +36,7 @@ administration are marked `#[ignore]` and run in the privileged CI jobs.
 ```sh
 cargo test -p outcalld                     # just the daemon
 cargo test -p outcalld rules::             # just the rule engine module
-cargo test -p outcalld sni_empty           # one named test
+cargo test -p outcalld connect_target_keeps_an_explicit_port_80   # one named test
 cargo test -- --nocapture                  # show println!/dbg! output
 cargo test -- --test-threads=1             # serial execution (handy when state leaks)
 ```

@@ -35,7 +35,7 @@ opening a GitHub Security Advisory at
 In scope:
 
 - The daemon (`outcalld`) running on a host.
-- The CLI (`outcall`) when run by a legitimate operator (root).
+- The CLI (`outcall`) when run by a legitimate operator (root, or the operator UID the host socket is assigned to).
 - The agent shim (`outcall-agent`) running inside a container.
 - The rule engine and CEL evaluation.
 - The HTTP proxy and DNS filter enforcement paths.

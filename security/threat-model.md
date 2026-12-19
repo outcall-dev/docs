@@ -28,7 +28,7 @@ Outcall checks at each crossing.
 │   Host (UNTRUSTED FROM AGENT'S POV, TRUSTED FROM OPERATOR'S POV)  │
 │                                                                    │
 │   ┌────────────────────────────────┐    ┌──────────────────────┐  │
-│   │ outcalld (root, CAP_NET_ADMIN) │◄───┤ outcall CLI (root)   │  │
+│   │ outcalld (root, CAP_NET_ADMIN) │◄───┤ outcall (operator)   │  │
 │   │ - rule engine                  │    └──────────────────────┘  │
 │   │ - HTTP proxy (L7)              │                              │
 │   │ - DNS filter                   │                              │
@@ -90,7 +90,7 @@ This is just as important. Out of scope:
 | N-4 | Operator's machine is compromised | Anything with `CAP_NET_ADMIN` can rewrite the rules. Outcall does not protect against a hostile root user. |
 | N-5 | Agent attacks the rule engine itself (e.g. crafted CEL via rule-request endpoint) | Agent-submitted rules are queued for operator approval — they never become live without a human accepting them. |
 | N-6 | Agent makes HTTPS to an allowed host with method/path/body the operator did not intend | Without TLS interception (intentionally not implemented), `http.method` / `http.path` / `http.body` are not visible inside the encrypted tunnel. Rule scope is at `http.host` (SNI). |
-| N-7 | Supply chain attack on a crate Outcall depends on | `cargo audit` runs in CI; we publish a Cargo.lock with the release. Verify the binary against the signed release (I-2). |
+| N-7 | Supply chain attack on a crate Outcall depends on | `cargo audit` runs in CI; we publish a Cargo.lock with the release. Verify the binary against the release's published SHA-256 checksum; releases are not yet signed (I-2). |
 | N-8 | Agent uses an allowed destination as a covert channel (timing, DNS queries, request-volume encoding) | Detecting covert channels is not Outcall's job. If you need this, layer a monitoring tool that watches request rates and timings. |
 | N-9 | Operator runs outcalld with `--no-proxy` and expects HTTPS-aware rules to enforce | Startup fails if loaded rules require `egress.mode: proxy`; direct-IP-only deployments must avoid proxy rules explicitly. |
 | N-10 | Agent uses an outbound port that the rule engine evaluates as "allowed by hostname" but the protocol is not HTTP/HTTPS (e.g. `CONNECT example.com:25`) | CONNECT rejects known non-HTTPS service ports and exposes `network.port` to rule evaluation. Continue to restrict ports explicitly in rules where possible. |
@@ -120,7 +120,7 @@ when the agent tries.**
 The phrase appears in marketing copy, README, and rules.md. To pin down
 its meaning in 2026-05-14:
 
-1. **Rule engine no-match → block.** `engine.rs:48-53` initializes the
+1. **Rule engine no-match → block.** `RuleEngine::evaluate` initializes the
    result to `Decision::Block` and only changes it when a matching rule
    has `action: allow`. This is correct.
 2. **Rule engine runtime error → no match.** A CEL exception in a rule
@@ -129,11 +129,11 @@ its meaning in 2026-05-14:
    in behavior, but the operator-visibility gap is tracked as H-1.
 3. **Rule engine timeout → block.** The agent API wraps evaluation in
    `tokio::time::timeout` and returns `allowed: false` on expiry
-   (`agent_api/mod.rs:376`). Correct.
-4. **nftables chain policy → currently `accept` with explicit drops.**
-   This is the C-3 finding. The deepest enforcement layer should fail
-   closed; this is being tightened to `policy drop` with a positive
-   allow for non-outcall traffic.
+   (`agent_api/evaluation.rs`). Correct.
+4. **nftables chain policy → `policy drop`.** This was the C-3 finding
+   (`accept` with explicit drops). Resolved: the `forward` chain now uses
+   `policy drop` with a positive allow for non-outcall traffic (see
+   audit-2026-05-20).
 5. **L7 proxy → block on bind failure.** Daemon refuses to start if the
    proxy port can't bind, unless `--no-proxy` is set (correct behavior
    from MAR-257, April).
@@ -194,8 +194,9 @@ without going through the L7 proxy or DNS filter.
 **Status (fix wave 2):** Resolved for routed IPv6. The base ruleset now
 includes `meta nfproto ipv6 drop` in the `forward` chain (both `iifname` and
 `oifname` directions), an `output_ipv6_block` chain that drops all IPv6
-leaving the bridge interface from the host, and an `input_ipv6_block` chain
-that drops unsolicited IPv6 arriving on the bridge. Routed IPv6 to public
+leaving the bridge interface from the host, and an `input_from_agents` chain
+that drops IPv6 (and all IPv4 except the DNS and proxy ports) arriving on the
+bridge. Routed IPv6 to public
 destinations (e.g. `2606:4700:4700::1111`) is blocked. See E2E test
 `18-ipv6-blocked.sh` (tests 1 and 2).
 
@@ -224,16 +225,15 @@ networks (one bridge per agent group). This matches the guidance for BYPASS-08.
 
 ### Default bind addresses — bridge IP
 
-`--dns-listen` defaults to `10.200.0.1` and `--proxy-addr` defaults to
-`10.200.0.1:8080`. This keeps the DNS filter and HTTP proxy reachable from the
-managed bridge by default instead of all host interfaces.
+`--dns-listen` and `--proxy-addr` default to the bridge gateway derived from
+`--subnet-block` (`10.200.0.1` and `10.200.0.1:8080` for the default block).
+This keeps the DNS filter and HTTP proxy reachable from the managed bridge by
+default instead of all host interfaces, and moving the subnet block moves the
+listeners with it.
 
-**Recommendation:** If you override `--subnet-block`, override both flags with
-the matching bridge IP:
-
-```
-outcalld --dns-listen 10.200.0.1 --proxy-addr 10.200.0.1:8080
-```
+**Recommendation:** Leave both flags unset unless you need a different port.
+Never bind them to `0.0.0.0`, which exposes the filter and proxy on every host
+interface.
 
 ## Reporting a vulnerability
 

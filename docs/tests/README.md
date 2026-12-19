@@ -1,6 +1,6 @@
 # E2E Test Reference
 
-![Outcall Banner](https://github.com/outcall-dev/assets/raw/main/c8e1aa9c-60b1-4cf4-9bef-0e640f9b5490.png)
+![Outcall Banner](https://raw.githubusercontent.com/outcall-dev/assets/main/banner.png)
 
 Each test runs inside a privileged container with a network namespace
 simulating an agent container attached to the outcall bridge.
@@ -10,7 +10,7 @@ simulating an agent container attached to the outcall bridge.
 | 01 | [tcp-blocked](01-tcp-blocked.md) | Negative | Outbound TCP is dropped |
 | 02 | [dns-blocked](02-dns-blocked.md) | Negative | Outbound UDP/DNS is dropped |
 | 03 | [icmp-blocked](03-icmp-blocked.md) | Negative | Outbound ICMP is dropped |
-| 04 | [host-reachable](04-host-reachable.md) | Positive | Agent can reach the bridge IP (host API) |
+| 04 | [host-reachable](04-host-reachable.md) | Positive | Agent can reach the gateway's proxy port |
 | 05 | [allow-then-reblock](05-allow-then-reblock.md) | Causation | nftables rules control access, not routing |
 | 06 | dns-allowed-ipv4 | Positive | IPv4 DNS allow rule resolves correctly |
 | 07 | dns-allowed-ipv6 | Positive | IPv6 DNS allow rule resolves correctly |

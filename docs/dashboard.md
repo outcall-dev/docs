@@ -50,8 +50,9 @@ On macOS the socket is container-local. Use `outcall bridge status`,
 | **Networks** | `GET /api/v1/networks` | Each `outcall-*` network, its subnet, gateway, and connected containers |
 | **Containers** | `GET /api/v1/containers` | All `managed-by=outcalld` agent containers with state, image, network, IP |
 | **Rules** | `GET /api/v1/rules` | Currently loaded rules grouped by file, with their CEL conditions |
+| **Active grants** | `GET /api/v1/rules/active` | Dynamic nftables grants per container, with destination, protocol/port, and remaining lifetime |
 | **Rule requests** | `GET /api/v1/requests/rules` | Pending rule requests from agents waiting for operator approval |
-| **DNS cache** | `GET /api/v1/dns/cache?entries=true` | Cached resolutions with TTL and hit-rate stats |
+| **DNS cache** | `GET /api/v1/dns/cache?entries=true` | Cached resolutions with remaining TTL, and the entry count against capacity |
 
 The dashboard polls these endpoints on a 5-second interval. WebSocket-based
 push (S010-FR-010) is on the roadmap; for now polling is good enough on a

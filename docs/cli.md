@@ -168,7 +168,7 @@ retain it for logs or inspection. Low-level `container stop` never removes.
 ## container
 
 ```sh
-outcall container create  --image <image> [--network <suffix>] [--name <suffix>]
+outcall container create  --image <image> [--network <outcall-network>] [--name <name>]
                           [--memory <e.g. 256m>] [--cpu-shares <n>]
 outcall container list
 outcall container inspect --name <name>
@@ -231,7 +231,7 @@ Daemon log level is controlled by the `RUST_LOG` environment variable, not a
 flag. Examples:
 
 ```sh
-RUST_LOG=info  outcalld …                 # default
+RUST_LOG=outcalld=info outcalld …        # default
 RUST_LOG=outcalld=debug,hyper=warn outcalld …
 RUST_LOG=trace outcalld …                  # everything, very loud
 ```
@@ -255,7 +255,7 @@ outcall bridge up
 outcall network create --name python-agents
 outcall container create \
     --image python:3.12-slim \
-    --network python-agents \
+    --network outcall-python-agents \
     --name analyst \
     --memory 1g
 outcall container list
@@ -292,7 +292,9 @@ Built-in recipes:
 .outcall/recipes/<id>/context.md
 .outcall/rules/<id>.yaml
 .outcall/agent.yaml
+.outcall/host-resources.yaml
 .outcall/.gitignore
+.outcall/default-recipe
 ```
 
 `doctor` checks whether Docker and Git are available, whether generated recipe
