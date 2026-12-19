@@ -116,8 +116,14 @@ outcall daemon status
 ```
 
 The image contains `outcalld`, `outcall`, and `outcall-agent` on `PATH`.
-For local development you can still build the debug image from source with
-`docker build -f Dockerfile.test -t outcall-daemon .`.
+For local development, build and start a daemon image from a source checkout
+(`Dockerfile.test` is the bridge test image and does not run the daemon):
+
+```sh
+outcall daemon start --build-from Dockerfile --image outcalld:dev
+```
+
+Set `OUTCALL_DAEMON_IMAGE=outcalld:dev` so `outcall run` keeps using it.
 
 The managed launcher applies:
 

@@ -292,7 +292,9 @@ Built-in recipes:
 .outcall/recipes/<id>/context.md
 .outcall/rules/<id>.yaml
 .outcall/agent.yaml
+.outcall/host-resources.yaml
 .outcall/.gitignore
+.outcall/default-recipe
 ```
 
 `doctor` checks whether Docker and Git are available, whether generated recipe
