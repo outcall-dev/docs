@@ -1,8 +1,8 @@
 # Configuration
 
 `outcalld` is configured through command-line flags. There is no config file
-on the daemon side — the only persistent state is the rule YAML in the
-configured `--rules-dir`.
+on the daemon side. Persistent state is the rule YAML in the configured
+`--rules-dir` plus pending rule requests under `/var/lib/outcall/`.
 
 ## Daemon flags
 
@@ -16,9 +16,11 @@ configured `--rules-dir`.
 | `--dns-upstream <list>` | from `/etc/resolv.conf` | Comma-separated upstream resolvers (`IP[:port]`). |
 | `--proxy-addr <host:port>` | `10.200.0.1:8080` | HTTP proxy bind address. |
 | `--no-proxy` | _off_ | Disable the HTTP proxy entirely. Startup fails if loaded allow rules require `egress.mode: proxy`. |
-| `--agent-socket-host-path <path>` | `/tmp/outcall/agent.sock` | Agent API Unix socket (one shared socket per host). |
+| `--agent-socket <path>` | `/tmp/outcall/agent.sock` | Agent API Unix socket (one shared socket per host). `--agent-socket-host-path` is accepted as an alias. |
 | `--shim-host-path <path>` | `/usr/local/bin/outcall-agent` | Path to the `outcall-agent` shim binary; bind-mounted into agent containers. |
-| `--agent-timeout-secs <n>` | `5` | Server-side rule-evaluation timeout for agent permission checks. |
+| `--agent-timeout <n>` | `5` | Server-side rule-evaluation timeout in seconds for agent permission checks. `--agent-timeout-secs` is accepted as an alias. |
+| `--operator-uid <uid>` | `0` | Host UID that owns and may use the host API socket (`outcall daemon start` passes the invoking user). |
+| `--operator-gid <gid>` | `0` | Host GID assigned to the host API socket. |
 | `--agent-perm-rate <count/seconds>` | `100/10` | Sliding-window rate limit for permission checks per container. |
 | `--agent-rule-rate <count/seconds>` | `10/60` | Sliding-window rate limit for rule submissions per container. |
 | `--subnet-block <cidr>` | `10.200.0.0/16` | RFC 1918 supernet for `/24` per-network allocation. |
@@ -61,21 +63,21 @@ The daemon emits structured logs via `tracing-subscriber` to stderr. The
 log level is controlled by the `RUST_LOG` environment variable, not a flag:
 
 ```sh
-RUST_LOG=info outcalld …                       # default
+RUST_LOG=outcalld=info outcalld …              # default
 RUST_LOG=outcalld=debug,hyper=warn outcalld …  # per-target
 RUST_LOG=trace outcalld …                      # everything
 ```
 
-Each subsystem logs under a stable target name (`bridge`, `network`,
-`rule_engine`, `dns`, `proxy`, `agent_api`, `host_api`,
-`docker_manager`). Filter by target when shipping to your log backend.
+Log targets are the emitting module paths, such as `outcalld::rules::engine`,
+`outcalld::dns::handler`, or `outcalld::proxy`. Filter by target prefix when
+shipping to your log backend.
 
 ## State and persistence
 
 | Path | What lives there |
 |---|---|
 | `--rules-dir` (default `/etc/outcall/rules.d/`) | Rule YAML, edited by operators. |
-| `/var/lib/outcall/` | Persisted state (rule requests, dynamic rules). |
+| `/var/lib/outcall/` | Persisted pending rule requests. Dynamic grants are kept in memory and revoked at shutdown. |
 | `/tmp/outcall/host.sock` | Operator socket (recreated on each daemon start). |
 | `/tmp/outcall/agent.sock` | Agent socket (recreated on each daemon start). |
 
@@ -97,17 +99,19 @@ not restart it.
 `outcalld` initialises in dependency order:
 
 ```
-1. Bridge          create / attach + base nftables
-2. Rule engine     load YAML, compile CEL conditions
-3. Network         create default network, assign gateway IP
-4. DNS + Proxy     bind on gateway IP (parallel)
-5. Docker manager  ready to attach containers
-6. Host API        operator socket goes live
-7. Agent API       agent socket goes live
+1. Rule engine     load YAML, compile CEL conditions
+2. API sockets     bind the host and agent Unix sockets
+3. Bridge          create / attach + base nftables
+4. Docker manager  connect (continues in degraded mode if Docker is unavailable)
+5. Dynamic rules   start the grant manager
+6. DNS filter      bind on the gateway IP
+7. HTTP proxy      bind on the gateway IP (skipped with --no-proxy)
+8. Network         manager ready (networks are created on request)
+9. Host + Agent API  serve both sockets concurrently
 ```
 
-If any P1 step fails, startup aborts. The full sequence is documented in
-[the spec index](/docs/specs).
+If any step other than the Docker connection fails, startup aborts. The full
+sequence is documented in [the spec index](/docs/specs).
 
 ## Hot reload
 
@@ -125,5 +129,6 @@ validation keeps the old set active and returns the error in the response.
 
 There is no dedicated `/api/v1/health` or `/api/v1/ready` endpoint today.
 For now, supervisors can probe `/api/v1/bridge` (`bridge_status`) — a
-healthy daemon will return JSON with `up: true` and `nftables: active`.
+healthy daemon returns `{"success":true,"data":{...}}` with `data.up` and
+`data.nftables_active` both `true`.
 A proper liveness/readiness pair is on the roadmap.

@@ -163,14 +163,15 @@ docker run -it --rm \
   --dns 10.200.0.1 \
   -e HTTP_PROXY=http://10.200.0.1:8080 \
   -e HTTPS_PROXY=http://10.200.0.1:8080 \
-  -v /tmp/outcall/agent.sock:/run/outcall/agent.sock \
-  -v /usr/local/bin/outcall-agent:/usr/local/bin/outcall-agent:ro \
   python:3.12 \
   bash
 ```
 
-(For the all-in-one path, `outcall container create --image python:3.12
---network agent-net` will wire up DNS, proxy, and shim mounts for you.)
+(For the managed path, `outcall container create --image python:3.12
+--network outcall-agent-net` wires up DNS and the proxy for you. Unlike
+`network create`, it takes the full network name. The `outcall-agent` shim
+works only in daemon-managed containers: the agent API refuses check-ins from
+containers outcalld did not create.)
 
 Inside the container, prove enforcement at every layer:
 
@@ -215,7 +216,7 @@ curl --unix-socket /tmp/outcall/host.sock http://localhost/api/v1/rules | jq .
 | 1 | host | `outcalld` brought up the bridge and a default-block nftables table. |
 | 2 | rules | Your YAML compiled into a CEL expression and a verdict. |
 | 3 | docker | A network attached to the bridge; gateway hosts DNS and proxy. |
-| 4 | container | DNS, HTTP proxy, and agent shim wired up. Default-deny is in force. |
+| 4 | container | DNS and HTTP proxy wired up. Default-deny is in force. |
 | 5 | egress | Each blocked request was rejected at the *highest* layer that saw it. |
 
 ## Where to go next

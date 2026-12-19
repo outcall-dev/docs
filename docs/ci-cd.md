@@ -12,7 +12,7 @@ multi-arch container image:
 
 | Platform | Arch | Output |
 |---|---|---|
-| Linux | x64, arm64 | `outcall`, `outcalld` binaries |
+| Linux | x64, arm64 | `outcall`, `outcalld`, `outcall-agent` binaries |
 | macOS | x64, arm64 | `outcall`, `outcalld`, `outcall-agent`; the CLI runs the daemon in Docker Desktop's Linux VM |
 
 Note: `outcalld` requires Linux for bridge and nftables management. macOS can
@@ -33,11 +33,11 @@ The container image is pushed to `ghcr.io/outcall-dev/outcalld` with these tags:
 
 ### tag-on-merge.yml
 
-Triggered when a PR is merged to `main`. Automatically increments the patch version (e.g. `v0.1.0` → `v0.1.1`) and pushes the new tag, which in turn triggers `build-release.yml`.
+Triggered when a PR is merged to `main`. Reads the version from `outcall/Cargo.toml` and, if `v<version>` is not tagged yet, pushes that tag and dispatches `build-release.yml` for it. It never changes the version; merges that do not bump it create no release.
 
 ### version-bump.yml
 
-Manual workflow dispatch for minor and major version bumps. Opens a PR that updates `version` in `application/Cargo.toml`; on merge to `main`, `tag-on-merge.yml` handles the actual tag.
+Manual workflow dispatch for `patch`, `minor`, or `major` bumps. Opens a PR that updates the version in the five crate manifests, `Cargo.lock`, `scripts/install.sh`, and the README badge; on merge to `main`, `tag-on-merge.yml` tags and releases it.
 
 **Trigger**: GitHub → Actions → Version Bump → Run workflow
 
@@ -63,11 +63,11 @@ compatible with the Debian Bookworm daemon image.
 
 | Bump type | How to trigger |
 |---|---|
-| Patch | Merge any PR to `main` |
+| Patch | `version-bump.yml` workflow → select `patch` |
 | Minor | `version-bump.yml` workflow → select `minor` |
 | Major | `version-bump.yml` workflow → select `major` |
 
-Each crate carries its own version in its `Cargo.toml` (e.g. `application/outcalld/Cargo.toml`). The workspace `application/Cargo.toml` does not declare a version — the `version-bump.yml` workflow updates individual crate manifests.
+Each crate carries its own version in its `Cargo.toml` (e.g. `outcalld/Cargo.toml`); the workspace `Cargo.toml` does not declare one. `tag-on-merge.yml` reads the version from `outcall/Cargo.toml`.
 
 ## Container Image
 
