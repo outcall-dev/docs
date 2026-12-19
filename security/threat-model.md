@@ -225,16 +225,15 @@ networks (one bridge per agent group). This matches the guidance for BYPASS-08.
 
 ### Default bind addresses — bridge IP
 
-`--dns-listen` defaults to `10.200.0.1` and `--proxy-addr` defaults to
-`10.200.0.1:8080`. This keeps the DNS filter and HTTP proxy reachable from the
-managed bridge by default instead of all host interfaces.
+`--dns-listen` and `--proxy-addr` default to the bridge gateway derived from
+`--subnet-block` (`10.200.0.1` and `10.200.0.1:8080` for the default block).
+This keeps the DNS filter and HTTP proxy reachable from the managed bridge by
+default instead of all host interfaces, and moving the subnet block moves the
+listeners with it.
 
-**Recommendation:** If you override `--subnet-block`, override both flags with
-the matching bridge IP:
-
-```
-outcalld --dns-listen 10.200.0.1 --proxy-addr 10.200.0.1:8080
-```
+**Recommendation:** Leave both flags unset unless you need a different port.
+Never bind them to `0.0.0.0`, which exposes the filter and proxy on every host
+interface.
 
 ## Reporting a vulnerability
 

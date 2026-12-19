@@ -119,10 +119,13 @@ container:
 - **Agent shim path (`/run/outcall/agent.sock`):** the daemon reads
   `SO_PEERCRED` from the Unix socket to identify the caller.
 
-If resolution fails (unmanaged container, traffic that doesn't
-transit either path, or a request from outside the network), the `agent`
-context is unset and `agent.name` evaluates to an empty string (`""`).
-Your rule should treat that case explicitly:
+If resolution fails (an unmanaged container or a peer outside the
+network), the request is rejected before any rule runs: the proxy answers
+`403 Forbidden` and the DNS filter answers `REFUSED`. Rules therefore never
+see an unidentified agent on those paths. The `agent` context is unset, and
+`agent.name` evaluates to an empty string (`""`), only when outcalld runs
+without its Docker manager and so cannot attribute any traffic. A rule for
+that case can still be useful as a backstop:
 
 ```yaml
 # Allow only the CI agent (any replica) to fetch from PyPI.

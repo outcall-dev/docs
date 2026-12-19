@@ -11,10 +11,10 @@ on the daemon side. Persistent state is the rule YAML in the configured
 | `--socket <path>` | `/tmp/outcall/host.sock` | Operator API Unix socket (host CLI + UI). |
 | `--bridge <name>` | `outcall0` | Linux bridge interface name. Created if missing. |
 | `--rules-dir <path>` | `/etc/outcall/rules.d` | Directory of YAML rule files. |
-| `--dns-listen <ip>` | `10.200.0.1` | DNS filter bind address (IP only). |
+| `--dns-listen <ip>` | bridge gateway of `--subnet-block` (`10.200.0.1`) | DNS filter bind address (IP only). |
 | `--dns-port <port>` | `53` | DNS filter bind port. |
 | `--dns-upstream <list>` | from `/etc/resolv.conf` | Comma-separated upstream resolvers (`IP[:port]`). |
-| `--proxy-addr <host:port>` | `10.200.0.1:8080` | HTTP proxy bind address. |
+| `--proxy-addr <host:port>` | bridge gateway of `--subnet-block`, port 8080 (`10.200.0.1:8080`) | HTTP proxy bind address. |
 | `--no-proxy` | _off_ | Disable the HTTP proxy entirely. Startup fails if loaded allow rules require `egress.mode: proxy`. |
 | `--agent-socket <path>` | `/tmp/outcall/agent.sock` | Agent API Unix socket (one shared socket per host). `--agent-socket-host-path` is accepted as an alias. |
 | `--shim-host-path <path>` | `/usr/local/bin/outcall-agent` | Path to the `outcall-agent` shim binary; bind-mounted into agent containers. |
